@@ -1,0 +1,59 @@
+# Three containers: the graph, the lookup tables, and the service that uses both.
+# Passwords come from a .env file beside this one (copy .env.example). Nothing has a default password.
+
+services:
+  graph:
+    image: toystack/context-graph:${CONTEXT_VERSION:-1.0.0}
+    environment:
+      NEO4J_AUTH: neo4j/${GRAPH_PASSWORD:?set GRAPH_PASSWORD in .env}
+      NEO4J_server_memory_heap_initial__size: ${GRAPH_HEAP:-512m}
+      NEO4J_server_memory_heap_max__size: ${GRAPH_HEAP:-512m}
+      NEO4J_server_memory_pagecache_size: ${GRAPH_PAGECACHE:-512m}
+    ports:
+      - "127.0.0.1:${GRAPH_HTTP_PORT:-7475}:7474"      # Neo4j Browser
+      - "127.0.0.1:${GRAPH_BOLT_PORT:-7688}:7687"
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$${NEO4J_AUTH#neo4j/}\" 'RETURN 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 40s
+    restart: unless-stopped
+
+  lookup:
+    image: toystack/context-lookup:${CONTEXT_VERSION:-1.0.0}
+    environment:
+      REDIS_PASSWORD: ${LOOKUP_PASSWORD:?set LOOKUP_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning GET meta | grep -q built"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  api:
+    image: toystack/context-api:${CONTEXT_VERSION:-1.0.0}
+    environment:
+      REDIS_URL: redis://lookup:6379/0
+      REDIS_PASSWORD: ${LOOKUP_PASSWORD:?set LOOKUP_PASSWORD in .env}
+      NEO4J_URL: bolt://graph:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${GRAPH_PASSWORD:?set GRAPH_PASSWORD in .env}
+      # The model that reads the question. Leave LLM_PROVIDER empty to work by rules alone; then nothing leaves this stack.
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_URL: ${LLM_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_KEY_HEADER: ${LLM_API_KEY_HEADER:-}
+      SUB_QUERIES: ${SUB_QUERIES:-4}
+      SUB_QUERY_CASE_FORMS: ${SUB_QUERY_CASE_FORMS:-2}
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      graph:
+        condition: service_healthy
+      lookup:
+        condition: service_healthy
+    restart: unless-stopped

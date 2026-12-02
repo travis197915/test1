@@ -1,0 +1,13 @@
+# Image files are already compressed: store them as they are, never diff or delta them.
+*.tar.gz        binary -delta
+*.part-*        binary -delta
+*.rdb           binary -delta
+
+# Scripts and container files must keep Unix line endings, also when cloned on Windows.
+*.sh            text eol=lf
+*.py            text eol=lf
+*.conf          text eol=lf
+*.cypher        text eol=lf
+*.yml           text eol=lf
+Dockerfile      text eol=lf
+.env.example    text eol=lf

@@ -1,0 +1,14 @@
+# passwords and keys never go into the repository
+.env
+
+# built data stays out, except the image files prepared for GitHub (every file under 100 MB)
+dist/*
+!dist/github/
+dist/github/toystack-context-code-*.tar.gz
+
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
